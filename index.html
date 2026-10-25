@@ -589,7 +589,7 @@ input[type=text]::-webkit-input-placeholder{font-size:9.5px;color:#c4c8ce}
   background:linear-gradient(to right,transparent,var(--ink) 18%,var(--ink) 82%,transparent);
 }
 .card .bdy hr{
-  border:0;height:1px;margin:1.3em 0;opacity:.5;
+  border:0;height:calc(1px * var(--k,1));margin:1.3em 0;opacity:.5;
   background:linear-gradient(to right,transparent,var(--fg,#222) 18%,var(--fg,#222) 82%,transparent);
 }
 /* 구분선 ─ 점 세 개 */
@@ -612,9 +612,10 @@ input[type=text]::-webkit-input-placeholder{font-size:9.5px;color:#c4c8ce}
   content:"\2726";display:block;text-align:center;
   opacity:.48;line-height:1;font-size:.8em;
 }
-/* 본문 말풍선 */
-#editor .msgblk,.card .bdy .msgblk{--bubh:calc(1.45em + 2 * var(--mpy,9px) + 2px);
-  display:flex;align-items:flex-start;gap:0;margin:calc(var(--pg,14px) + 10px) 0;
+/* 본문 말풍선
+   (카드 안의 고정 px 값은 × var(--k,1) — 저장할 때 배율만큼 같이 커져서 미리보기와 똑같이 나옴) */
+#editor .msgblk,.card .bdy .msgblk{--bubh:calc(1.45em + 2 * var(--mpy,9px) + 2px * var(--k,1));
+  display:flex;align-items:flex-start;gap:0;margin:calc(var(--pg,14px) + 10px * var(--k,1)) 0;
 }
 #editor .msgblk[data-side="right"],.card .bdy .msgblk[data-side="right"]{flex-direction:row-reverse}
 #editor .msgphoto2,.card .bdy .msgphoto2{
@@ -633,7 +634,7 @@ input[type=text]::-webkit-input-placeholder{font-size:9.5px;color:#c4c8ce}
 #editor .msgbub,.card .bdy .msgbub{
   position:relative;display:inline-block;
   padding:var(--mpy,9px) var(--mpx,13px);line-height:1.45;outline:none;
-  border:1px solid transparent;word-break:break-word;
+  border:calc(1px * var(--k,1)) solid transparent;word-break:break-word;
 }
 /* 꼬리 ─ 말풍선 뒤에 두 조각을 겹쳐 곡선을 만듦 */
 #editor .msgblk{--tailcut:var(--panel)}
@@ -671,9 +672,9 @@ input[type=text]::-webkit-input-placeholder{font-size:9.5px;color:#c4c8ce}
   right:-.62em;top:0;border-top-left-radius:.62em;
 }
 #editor .msgblk:first-child,.card .bdy .msgblk:first-child{margin-top:0}
-#editor .msgblk:last-child,.card .bdy .msgblk:last-child{margin-bottom:calc((var(--lh,1.8) - 1) / 2 * 1em + 6px)}
-#editor .msgblk[data-cont="1"],.card .bdy .msgblk[data-cont="1"]{margin-top:max(8px, calc(var(--pg,14px) * .55))}
-#editor .msgblk[data-nextcont="1"],.card .bdy .msgblk[data-nextcont="1"]{margin-bottom:max(8px, calc(var(--pg,14px) * .55))}
+#editor .msgblk:last-child,.card .bdy .msgblk:last-child{margin-bottom:calc((var(--lh,1.8) - 1) / 2 * 1em + 6px * var(--k,1))}
+#editor .msgblk[data-cont="1"],.card .bdy .msgblk[data-cont="1"]{margin-top:max(8px * var(--k,1), var(--pg,14px) * .55)}
+#editor .msgblk[data-nextcont="1"],.card .bdy .msgblk[data-nextcont="1"]{margin-bottom:max(8px * var(--k,1), var(--pg,14px) * .55)}
 #editor .msgblk[data-cont="1"] .msgname,.card .bdy .msgblk[data-cont="1"] .msgname{display:none}
 #editor .msgblk[data-cont="1"] .msgphoto2,.card .bdy .msgblk[data-cont="1"] .msgphoto2{visibility:hidden}
 /* 이름·사진 표시 여부 */
@@ -701,14 +702,14 @@ input[type=text]::-webkit-input-placeholder{font-size:9.5px;color:#c4c8ce}
 /* 본문 이미지 */
 #editor .imgblk,.card .bdy .imgblk{
   position:relative;width:100%;
-  margin:calc(var(--pg,14px) + 12px) 0;
-  border-radius:12px;overflow:hidden;
+  margin:calc(var(--pg,14px) + 12px * var(--k,1)) 0;
+  border-radius:calc(12px * var(--k,1));overflow:hidden;
   background-repeat:no-repeat;
   background-size:cover;
   background-position:var(--ix,50%) var(--iy,50%);
 }
 #editor .imgblk:first-child,.card .bdy .imgblk:first-child{margin-top:0}
-#editor .imgblk:last-child,.card .bdy .imgblk:last-child{margin-bottom:calc((var(--lh,1.8) - 1) / 2 * 1em + 6px)}
+#editor .imgblk:last-child,.card .bdy .imgblk:last-child{margin-bottom:calc((var(--lh,1.8) - 1) / 2 * 1em + 6px * var(--k,1))}
 #editor .imgblk::before,.card .bdy .imgblk::before{
   content:"";display:block;padding-top:var(--ar,42.86%);
 }
@@ -735,7 +736,7 @@ input[type=text]::-webkit-input-placeholder{font-size:9.5px;color:#c4c8ce}
 .card.sideimg[data-iside="right"] .imgside{padding:var(--py,40px) var(--px,34px) var(--py,40px) 0}
 .card .imgside .imgblk{
   flex:1 1 auto;min-height:0;width:100%;     /* 칸 높이에 맞춰 늘거나 (지면 비율 고정일 때) 줄어듦 */
-  border-radius:12px;overflow:hidden;
+  border-radius:calc(12px * var(--k,1));overflow:hidden;
   background-repeat:no-repeat;background-size:cover;
   background-position:var(--ix,50%) var(--iy,50%);
 }
@@ -794,13 +795,24 @@ body.capturing .card{box-shadow:none;border-radius:0}
   .wideacts .btn{height:32px;justify-content:center;text-align:center}
   .wideacts #copyBtn2{background:#ececed;border-color:#ececed;color:var(--ink)}
   .wideacts #splitBtn2{background:#bdbfc2;border-color:#bdbfc2;color:var(--ink)}
-  .stage{position:relative}
+  /* 버튼·안내문은 스크롤되는 .stage 바깥(감싸는 칸)에 → 카드를 스크롤·확대해도 제자리 */
+  .stagewrap{position:relative;height:100%;min-height:0;min-width:0}
+  .stagewrap .hint{
+    position:absolute;left:16px;right:16px;bottom:12px;z-index:5;
+    width:max-content;max-width:calc(100% - 32px);margin:0 auto;padding:6px 14px;
+    background:var(--panel);border:1px solid var(--line);border-radius:999px;
+  }
   .stagefit,.stageside{
     display:inline-flex;align-items:center;
     position:absolute;top:10px;z-index:5;height:32px;
   }
   .stagefit{left:16px}
   .stageside{right:16px}
+  /* 맞춤 옆 확대 · 축소 · 원래 크기 (넓은 화면 전용) */
+  .stagefit{gap:6px}
+  .stagefit .btn{height:32px;display:inline-flex;align-items:center}
+  .stagefit .zbtn{width:32px;padding:0;justify-content:center}
+  .stagefit .zbtn svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
   /* 탭이 왼쪽일 때는 두 버튼 자리도 뒤바뀜 */
   body.tabsleft .editpane{order:-1;border-left:0;border-right:1px solid var(--line)}
   body.tabsleft .stagefit{left:auto;right:16px}
@@ -874,9 +886,15 @@ body.capturing .card{box-shadow:none;border-radius:0}
 </div>
 
 <div class="wide">
-<div class="stage" id="stage">
-  <button class="btn stagefit" id="fitBtn2">맞춤</button>
+<div class="stagewrap">
+  <div class="stagefit" id="stageZoom">
+    <button class="btn" id="fitBtn2">맞춤</button>
+    <button class="btn zbtn" id="zoomIn" title="확대" aria-label="확대"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3.2v9.6M3.2 8h9.6"/></svg></button>
+    <button class="btn zbtn" id="zoomOut" title="축소" aria-label="축소"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.2 8h9.6"/></svg></button>
+    <button class="btn zbtn" id="zoomReset" title="원래 크기로" aria-label="원래 크기로"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.4 8.6a4.7 4.7 0 1 0 1.5-4.1"/><path d="M4.6 1.9v2.9h2.9"/></svg></button>
+  </div>
   <button class="btn stageside" id="sideBtn">이동</button>
+<div class="stage" id="stage">
   <div class="fitwrap" id="fitwrap">
     <div class="card" id="card">
       <div class="imgside" id="pvSide"></div>
@@ -890,6 +908,7 @@ body.capturing .card{box-shadow:none;border-radius:0}
   </div>
 </div>
 <p class="hint" id="overflowHint" hidden>내용이 카드 밖으로 넘쳐요. 비율을 자동으로 두거나 글씨 크기를 줄여주세요.</p>
+</div>
 
 <div class="editpane">
 <div class="wideacts" id="wideActs">
@@ -1488,17 +1507,18 @@ body.capturing .card{box-shadow:none;border-radius:0}
 
   /* ── 넘침 안내 ── */
   let fitQueued = false;
-  /* ── 예시 카드 확대·축소 (50~200%) ── */
+  /* ── 예시 카드 확대·축소 (25~200%) ── */
   let zoomPct = 100;
   function applyZoom(){
     fitwrap.style.zoom = zoomPct / 100;
     lastScrollW = 0;          // 폭이 달라졌으니 다시 가운데로
     requestAnimationFrame(centerStage);
   }
+  let fitOn = false;          // 맞춤으로 줄여둔 상태인지 (＋ − ↺ 를 누르면 풀림)
   function setZoom(v){
     zoomPct = Math.min(200, Math.max(25, Math.round(v)));
     applyZoom();
-    ["#fitBtn","#fitBtn2"].forEach(id => { const b=$(id); if(b) b.setAttribute("aria-pressed", String(zoomPct !== 100)); });
+    ["#fitBtn","#fitBtn2"].forEach(id => { const b=$(id); if(b) b.setAttribute("aria-pressed", String(fitOn)); });
   }
   // 탭 위치 좌/우 전환 (기억됨)
   const SIDE_KEY = "excerpt.tabside";
@@ -1512,14 +1532,34 @@ body.capturing .card{box-shadow:none;border-radius:0}
   try { if (localStorage.getItem(SIDE_KEY) === "left") setTabSide(true); } catch (e) {}
 
   const doFit = () => {
-    if (zoomPct !== 100) return setZoom(100);          // 이미 맞춰둔 상태면 원래대로
-    const avail = stage.clientWidth - 28;              // 좌우 여백 제외
-    const need = card.offsetWidth;
-    if (!need || avail >= need) return toast("이미 화면에 다 들어와요");
+    if (fitOn) { fitOn = false; return setZoom(100); } // 이미 맞춰둔 상태면 원래대로
+    const sp = getComputedStyle(stage);                // 좌우 여백 제외 (모바일 14+14, 넓은 화면 24+24)
+    const avail = stage.clientWidth - parseFloat(sp.paddingLeft) - parseFloat(sp.paddingRight);
+    const need = card.offsetWidth;                     // (확대·축소와 상관없는 원래 폭)
+    if (!need || avail >= need) {
+      if (zoomPct !== 100) return setZoom(100);        // ＋로 키워둔 상태면 화면에 맞게 원래대로
+      return toast("이미 화면에 다 들어와요");
+    }
+    fitOn = true;
     setZoom(Math.floor(avail / need * 100));
   };
   $("#fitBtn").addEventListener("click", doFit);
   $("#fitBtn2").addEventListener("click", doFit);
+
+  // 넓은 화면: ＋ − ↺ (10%씩, 25~200%)
+  function zoomTo(v){
+    fitOn = false;
+    setZoom(v);
+    toast(zoomPct + "%");
+    // 카드가 화면보다 넓어지면 가로 스크롤을 가운데로
+    requestAnimationFrame(() => {
+      const sw = stage.scrollWidth, cw = stage.clientWidth;
+      stage.scrollLeft = sw > cw ? (sw - cw) / 2 : 0;
+    });
+  }
+  $("#zoomIn").addEventListener("click",  () => zoomTo(Math.floor(zoomPct / 10) * 10 + 10));
+  $("#zoomOut").addEventListener("click", () => zoomTo(Math.ceil(zoomPct / 10) * 10 - 10));
+  $("#zoomReset").addEventListener("click", () => zoomTo(100));
 
   let lastScrollW = 0;
   function centerStage(){
@@ -2417,7 +2457,9 @@ body.capturing .card{box-shadow:none;border-radius:0}
   }
   function bubbleRadius(side){
     const cur = getComputedStyle(card).getPropertyValue("--mrad2").trim();
-    const r = cur || MSG_PRESETS[msgPreset].radius, sm = "4px";
+    // 저장할 때 배율(--k)만큼 같이 커지도록 calc로 감쌈 (평소엔 --k가 없어서 그대로)
+    const k = v => "calc(" + v + " * var(--k,1))";
+    const r = k(cur || MSG_PRESETS[msgPreset].radius), sm = k("4px");
     let tl = r, tr = r, br = r, bl = r;
     const left = side !== "right";
     const t = effTail(side);
@@ -3404,27 +3446,29 @@ body.capturing .card{box-shadow:none;border-radius:0}
   /* ── 이미지로 굽기 ── */
   // 저장용 사본에서만: 뒤에 깔린 꼬리(가상 요소)를 실제 요소로 바꿔 그림
   function prepareCloneTails(doc){
+    // 저장용 복제본에서만: 꼬리 ::before/::after 를 "똑같은 규칙"의 실제 요소로 바꿔 그림
+    // (꼬리 모양 = 위 .msgbub::before/::after 규칙 그대로 — 모양을 바꿀 땐 두 곳을 같이)
+    //  · html2canvas는 z-index가 같은 뒤쪽 요소를 DOM 역순으로 칠하므로 ta(::after)를 앞에 넣음
+    //  · ta를 꼬리 반대쪽으로 2px 더 길게 → 두 조각 경계가 겹쳐 생기던 가는 선이 안 보임
     const st = doc.createElement("style");
+    const B = ".card .bdy .msgblk", TB = " .msgbub > i.tb", TA = " .msgbub > i.ta";
     st.textContent =
       ".card .bdy .msgbub::before,.card .bdy .msgbub::after{content:none!important}" +
-      ".card .bdy .tailw{position:absolute;width:.62em;height:1.15em;overflow:hidden;pointer-events:none}" +
-      ".card .bdy .tailw i{position:absolute;bottom:0;display:block}" +
-      ".card .bdy .tailw i.a{left:.2em;width:1.15em;height:1.15em;background:var(--bub);border-bottom-right-radius:.9em}" +
-      ".card .bdy .tailw i.b{left:0;width:.62em;height:1.15em;background:var(--tailcut);border-bottom-right-radius:.62em}" +
-      '.card .bdy .msgblk[data-tail="none"] .tailw{display:none}' +
-      '.card .bdy .msgblk[data-tail="bottom"][data-side="left"] .tailw{left:-.62em;bottom:0}' +
-      '.card .bdy .msgblk[data-tail="bottom"][data-side="right"] .tailw{right:-.62em;bottom:0;transform:scaleX(-1)}' +
-      '.card .bdy .msgblk[data-tail="top"][data-side="left"] .tailw{left:-.62em;top:0;transform:scaleY(-1)}' +
-      '.card .bdy .msgblk[data-tail="top"][data-side="right"] .tailw{right:-.62em;top:0;transform:scale(-1,-1)}' +
-      '.card .bdy .msgblk[data-tail="top"][data-side="left"] .msgbub{border-top-left-radius:4px}' +
-      '.card .bdy .msgblk[data-tail="top"][data-side="right"] .msgbub{border-top-right-radius:4px}' +
-      '.card .bdy .msgblk[data-tail="bottom"][data-side="left"] .msgbub{border-bottom-left-radius:4px}' +
-      '.card .bdy .msgblk[data-tail="bottom"][data-side="right"] .msgbub{border-bottom-right-radius:4px}';
+      ".card .bdy .msgbub > i.tb,.card .bdy .msgbub > i.ta{position:absolute;z-index:-1;display:block}" +
+      ".card .bdy .msgbub > i.tb{width:1.15em;height:1.15em;background:var(--bub)}" +
+      ".card .bdy .msgbub > i.ta{width:.62em;height:calc(1.15em + 2px * var(--k,1));background:var(--tailcut)}" +
+      B + '[data-tail="none"]' + TB + "," + B + '[data-tail="none"]' + TA + "{display:none}" +
+      B + '[data-tail="bottom"][data-side="left"]'  + TB + "{left:-.42em;bottom:0;border-bottom-right-radius:.9em}" +
+      B + '[data-tail="bottom"][data-side="left"]'  + TA + "{left:-.62em;bottom:0;border-bottom-right-radius:.62em}" +
+      B + '[data-tail="bottom"][data-side="right"]' + TB + "{right:-.42em;bottom:0;border-bottom-left-radius:.9em}" +
+      B + '[data-tail="bottom"][data-side="right"]' + TA + "{right:-.62em;bottom:0;border-bottom-left-radius:.62em}" +
+      B + '[data-tail="top"][data-side="left"]'     + TB + "{left:-.42em;top:0;border-top-right-radius:.9em}" +
+      B + '[data-tail="top"][data-side="left"]'     + TA + "{left:-.62em;top:0;border-top-right-radius:.62em}" +
+      B + '[data-tail="top"][data-side="right"]'    + TB + "{right:-.42em;top:0;border-top-left-radius:.9em}" +
+      B + '[data-tail="top"][data-side="right"]'    + TA + "{right:-.62em;top:0;border-top-left-radius:.62em}";
     doc.head.appendChild(st);
-    doc.querySelectorAll(".card .bdy .msgbub").forEach(b => {
-      if (!b.querySelector(".tailw")) {
-        b.insertAdjacentHTML("afterbegin", '<span class="tailw"><i class="a"></i><i class="b"></i></span>');
-      }
+    doc.querySelectorAll(".card .bdy .msgbub").forEach(bub => {
+      if (!bub.querySelector(":scope > i.ta")) bub.insertAdjacentHTML("afterbegin", '<i class="ta"></i><i class="tb"></i>');
     });
   }
 
@@ -3478,8 +3522,12 @@ body.capturing .card{box-shadow:none;border-radius:0}
         keep.push([el, name, el.style.getPropertyValue(name)]);
         el.style.setProperty(name, (parseFloat(v) * mul) + (v.endsWith("%") ? "%" : "px"));
       };
-      ["--w","--fs","--tfs","--sfs","--pg","--px","--py","--gapt","--gaps","--srcgap","--mpy","--mpx","--mrad2","--emw"]
+      // px 단위 값은 전부 같이 키워야 미리보기와 똑같이 줄바꿈됨 (자간 --ls 포함)
+      ["--w","--fs","--tfs","--sfs","--pg","--px","--py","--gapt","--gaps","--srcgap","--mpy","--mpx","--mrad2","--emw","--ls"]
         .forEach(n => scaleVar(card, n, sc));
+      // 고정 px 값(말풍선 모서리·간격, 사진 모서리, 구분선 두께 등)도 배율만큼
+      keep.push([card, "--k", card.style.getPropertyValue("--k")]);
+      card.style.setProperty("--k", String(sc));
     }
     await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
     // 카드가 커졌으니 사진 크기를 다시 계산 (원본 해상도로 그려지도록)
