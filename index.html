@@ -1502,7 +1502,19 @@ body.capturing .card{box-shadow:none;border-radius:0}
     pvSource.textContent = srcText;
     pvSource.classList.toggle("empty", srcText === "");
 
+    // 복사해 온 프로필 사진은 편집기 칸 크기로 계산돼 있으므로 카드 칸 크기로 다시 맞춤
+    if (pvBody.querySelector(".msgphoto2 img")) layoutPvPhotos();
+
     fit();
+  }
+  // 미리보기 카드 안 프로필 사진을 카드의 사진 칸에 꽉 차게 다시 배치 (저장할 때도 같은 함수 사용)
+  function layoutPvPhotos(){
+    pvBody.querySelectorAll(".msgblk").forEach(blk => {
+      const ph = blk.querySelector(".msgphoto2");
+      if (!ph || !ph.clientWidth) return;            // 숨겨진 사진은 건너뜀
+      const m = members.find(x => String(x.id) === blk.dataset.mid);
+      if (m) applyPhoto(ph, m);
+    });
   }
   editor.addEventListener("input", sync);
   titleIn.addEventListener("input", sync);
@@ -3574,11 +3586,7 @@ body.capturing .card{box-shadow:none;border-radius:0}
     await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
     // 카드가 커졌으니 사진 크기를 다시 계산 (원본 해상도로 그려지도록)
     if (sc > 1) {
-      pvBody.querySelectorAll(".msgblk").forEach(blk => {
-        const m = members.find(x => String(x.id) === blk.dataset.mid);
-        const ph = blk.querySelector(".msgphoto2");
-        if (m && ph) applyPhoto(ph, m);
-      });
+      layoutPvPhotos();
       await new Promise(r => requestAnimationFrame(r));
     }
     const hlSaved = splitHighlightsForCapture();
@@ -3593,10 +3601,12 @@ body.capturing .card{box-shadow:none;border-radius:0}
         windowWidth: Math.max(window.innerWidth, card.offsetWidth + 80)
       });
     } finally {
-      if (hlSaved) sync();          // 쪼갠 형광펜을 원본(편집기)에서 다시 그려 복구
       keep.forEach(([el, n, v]) => { if (v) el.style.setProperty(n, v); else el.style.removeProperty(n); });
       fitwrap.style.zoom = zoomKeep;
       document.body.classList.remove("capturing");
+      // 크기를 원래대로 되돌린 뒤에 미리보기를 복구 (프로필 사진이 저장 배율 크기로 남지 않도록)
+      if (hlSaved) sync();          // 쪼갠 형광펜을 원본(편집기)에서 다시 그려 복구
+      else if (sc > 1) layoutPvPhotos();
       fit();
     }
   }
