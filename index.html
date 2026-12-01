@@ -560,6 +560,9 @@ input[type=text]::-webkit-input-placeholder{font-size:9.5px;color:#c4c8ce}
 .fbtn.i{font-style:italic;font-family:Georgia,serif}
 .fbtn.s{text-decoration:line-through}
 .fbtn.hrbtn{display:inline-flex;align-items:center;justify-content:center;padding:0 10px}
+/* 선택한 글자 크기 1px씩 */
+.fbtn.fsz{display:inline-flex;align-items:center;justify-content:center;font-size:11px;font-weight:400;padding:0 7px}
+.fbtn.fsz sup{font-size:8px;line-height:1;margin-left:1px;transform:translateY(-4px);font-weight:600}
 .fbtn.hrbtn .hrico{display:block;width:13px;height:2px;border-radius:1px;background:currentColor}
 .hrmenu{position:relative;flex:0 0 auto}
 .popover.hrpop{left:50%;right:auto;top:auto;bottom:calc(100% + 6px);transform:translateX(-50%);width:auto;min-width:0;padding:6px}
@@ -995,6 +998,8 @@ body.capturing .card{box-shadow:none;border-radius:0}
               <button class="hropt" data-s="mark" title="기호"><i class="prev-mark">&#10022;</i></button>
             </div>
           </div>
+          <button class="fbtn fsz" data-fsz="1" title="글자 크게 (1px씩)">가<sup>+</sup></button>
+          <button class="fbtn fsz" data-fsz="-1" title="글자 작게 (1px씩)">가<sup>&minus;</sup></button>
           <div class="fsep"></div>
 
           <div class="cmenu">
@@ -1722,6 +1727,38 @@ body.capturing .card{box-shadow:none;border-radius:0}
     lastRange = r.cloneRange();
     sync();
   }
+
+  /* ── 선택한 글자 크기 ＋/− (1px씩) ──
+     본문 크기 기준 차이(data-d)만 기억: font-size = 1em ± Npx
+     (× var(--k,1) 이라 저장할 때 배율만큼 같이 커짐) */
+  function sizeStep(dir){
+    if (!restore()) return toast("먼저 글자를 드래그해서 선택해 주세요");
+    const r0 = window.getSelection().getRangeAt(0);
+    let n = r0.startContainer; if (n.nodeType === 3) n = n.parentNode;
+    const cur = n.closest ? n.closest('span[data-kind="fs"]') : null;
+    const base = cur && editor.contains(cur) ? (parseFloat(cur.dataset.d) || 0) : 0;
+    const d = Math.max(-10, Math.min(20, base + dir));
+    wrapSelection("font-size:calc(1em " + (d < 0 ? "- " : "+ ") + Math.abs(d) + "px * var(--k,1));", { kind: "fs" });
+    const sel = window.getSelection();
+    if (!sel.rangeCount) return;
+    const sp = sel.getRangeAt(0).commonAncestorContainer;
+    if (!(sp.nodeType === 1 && sp.matches('span[data-kind="fs"]'))) return;
+    sp.dataset.d = String(d);
+    if (d === 0) {                      // 본문 크기로 돌아오면 감싼 것 풀기
+      const first = sp.firstChild, last = sp.lastChild;
+      unwrapEl(sp);
+      if (first && last) {
+        const r = document.createRange();
+        r.setStartBefore(first); r.setEndAfter(last);
+        sel.removeAllRanges(); sel.addRange(r);
+        lastRange = r.cloneRange();
+      }
+      sync();
+    }
+    toast(d === 0 ? "본문 크기" : "본문보다 " + Math.abs(d) + "px " + (d < 0 ? "작게" : "크게"));
+  }
+  document.querySelectorAll(".fbtn.fsz").forEach(b =>
+    b.addEventListener("click", () => sizeStep(parseInt(b.dataset.fsz, 10))));
 
   const FMT_SEL = 'span[data-fmt], b, strong, i, em, s, strike, u, font';
 
@@ -2671,11 +2708,13 @@ body.capturing .card{box-shadow:none;border-radius:0}
     });
   })();
   $("#bubR").addEventListener("click", () => insertBubble("right"));
-  editor.addEventListener("input", () => {
-    ensureBlocks();
+  editor.addEventListener("input", e => {
+    // 한글 조합 중에는 글자를 옮기지 않음 (첫 글자가 깨지던 문제) → 조합이 끝나면 정리
+    if (!e.isComposing) ensureBlocks();
     if (editor.querySelector(".msgblk")) { markContinuations(); }
     sync();
   });
+  editor.addEventListener("compositionend", () => { ensureBlocks(); sync(); });
 
   /* ── 본문 이미지 ── */
   $("#imgBtn").addEventListener("click", () => { editor.focus(); restore(); $("#imgFile").click(); });
@@ -3473,35 +3512,38 @@ body.capturing .card{box-shadow:none;border-radius:0}
   }
 
   // 여러 줄에 걸친 형광펜을 줄 단위 조각으로 나눔 (캡처 전용, 되돌릴 수 있게 원본 보관)
+  //  · 형광펜 안에 다른 효과(보조색·굵게 등)가 섞여 있어도 안쪽 글자·서식을 그대로 둔 채 줄마다 자름
+  //  · 안쪽 형광펜부터 처리 (형광펜 안의 형광펜 대비)
   function splitHighlightsForCapture(){
     let changed = false;
-    pvBody.querySelectorAll('span[data-kind="hl"]').forEach(sp => {
-      if (sp.getClientRects().length < 2) return;      // 한 줄이면 그대로
-      const tn = sp.firstChild;
-      if (!tn || tn.nodeType !== 3) return;
-      const text = tn.data, style = sp.getAttribute("style") || "";
-      const range = document.createRange();
+    const r = document.createRange();
+    [...pvBody.querySelectorAll('span[data-kind="hl"]')].reverse().forEach(sp => {
+      if (!sp.isConnected || sp.getClientRects().length < 2) return;   // 한 줄이면 그대로
+      // 줄이 바뀌는 글자 위치(텍스트 노드, 위치) 모으기 — 안쪽 요소의 글자까지 전부 훑음
       const cuts = [];
-      let prevTop = null;
-      for (let i = 1; i <= text.length; i++) {
-        range.setStart(tn, i - 1); range.setEnd(tn, i);
-        const top = range.getBoundingClientRect().top;
-        if (prevTop !== null && Math.abs(top - prevTop) > 1) cuts.push(i - 1);
-        prevTop = top;
+      const walker = document.createTreeWalker(sp, NodeFilter.SHOW_TEXT);
+      let prevTop = null, tn;
+      while ((tn = walker.nextNode())) {
+        for (let i = 0; i < tn.data.length; i++) {
+          r.setStart(tn, i); r.setEnd(tn, i + 1);
+          const rc = r.getClientRects();
+          if (!rc.length) continue;                    // 줄 끝에서 접힌 공백 등
+          const top = rc[0].top;
+          if (prevTop !== null && Math.abs(top - prevTop) > 1) cuts.push([tn, i]);
+          prevTop = top;
+        }
       }
       if (!cuts.length) return;
       changed = true;
-      const frag = document.createDocumentFragment();
-      let start = 0;
-      cuts.concat([text.length]).forEach(end => {
-        const piece = document.createElement("span");
-        piece.setAttribute("style", style);
-        piece.dataset.kind = "hl";
-        piece.textContent = text.slice(start, end);
-        frag.appendChild(piece);
-        start = end;
-      });
-      sp.parentNode.replaceChild(frag, sp);
+      // 뒤쪽 줄부터 떼어내 같은 형광펜 span으로 감싸 바로 뒤에 붙임 (안쪽 서식은 함께 복제됨)
+      for (let k = cuts.length - 1; k >= 0; k--) {
+        const [node, off] = cuts[k];
+        r.setStart(node, off);
+        r.setEnd(sp, sp.childNodes.length);
+        const piece = sp.cloneNode(false);
+        piece.appendChild(r.extractContents());
+        sp.parentNode.insertBefore(piece, sp.nextSibling);
+      }
     });
     return changed;
   }
