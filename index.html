@@ -674,6 +674,10 @@ input[type=text]::-webkit-input-placeholder{font-size:9.5px;color:#c4c8ce}
 #editor .msgblk[data-tail="top"][data-side="right"] .msgbub::after,.card .bdy .msgblk[data-tail="top"][data-side="right"] .msgbub::after{
   right:-.62em;top:0;border-top-left-radius:.62em;
 }
+/* 테두리를 켠 카드 말풍선: 꼬리는 같은 수치로 그린 SVG(.tailbd)가 대신 그림 (테두리가 꼬리를 따라가도록) */
+.card .bdy .msgblk[data-bd="1"] .msgbub::before,.card .bdy .msgblk[data-bd="1"] .msgbub::after{content:none}
+.card .bdy .msgblk[data-bd="1"] .msgbub{z-index:0}
+.card .bdy .msgbub > svg.tailbd{position:absolute;z-index:-1;display:block;overflow:visible;pointer-events:none;max-width:none}
 #editor .msgblk:first-child,.card .bdy .msgblk:first-child{margin-top:0}
 #editor .msgblk:last-child,.card .bdy .msgblk:last-child{margin-bottom:calc((var(--lh,1.8) - 1) / 2 * 1em + 6px * var(--k,1))}
 #editor .msgblk[data-cont="1"],.card .bdy .msgblk[data-cont="1"]{margin-top:max(8px * var(--k,1), var(--pg,14px) * .55)}
@@ -1504,8 +1508,80 @@ body.capturing .card{box-shadow:none;border-radius:0}
 
     // 복사해 온 프로필 사진은 편집기 칸 크기로 계산돼 있으므로 카드 칸 크기로 다시 맞춤
     if (pvBody.querySelector(".msgphoto2 img")) layoutPvPhotos();
+    drawBorderTails();
 
     fit();
+  }
+  // 테두리를 켠 말풍선: 테두리가 꼬리 바깥선을 따라가도록 카드 말풍선에 SVG를 얹음 (편집기는 그대로)
+  //  · 꼬리 모양은 .msgbub::before/::after 와 같은 수치로 계산 (모양을 바꿀 땐 두 곳을 같이)
+  //    tb = 1.15em 네모(바깥 .42em, 안쪽 아래 모서리 .9em 둥글게) − ta = .62em×1.15em 네모(바깥 .62em, 말풍선 쪽 아래 모서리 .62em 둥글게)
+  //    → 보이는 꼬리 T 를 하나의 도형으로 직접 계산
+  //  · SVG는 말풍선 테두리 위·글자 아래에 그려짐 (말풍선을 z-index:0 층으로 만들고 SVG는 z-index:-1)
+  //    ① T를 말풍선색으로 칠함 → 모서리의 둥근 테두리 중 꼬리와 겹친 부분이 덮임
+  //    ② T 안쪽으로 테두리 두께만큼 테두리색 (말풍선 글자 칸 안쪽은 제외) → 테두리가 꼬리 바깥선을 따라감
+  //  · 크기가 바뀔 때마다(sync·fit·저장 배율) 다시 그림
+  let tbdSeq = 0;
+  function drawBorderTails(){
+    pvBody.querySelectorAll(".msgbub > svg.tailbd").forEach(el => el.remove());
+    pvBody.querySelectorAll('.msgblk[data-bd="1"]').forEach(b => b.removeAttribute("data-bd"));
+    if (!borderOn) return;
+    const f = v => +v.toFixed(2);
+    pvBody.querySelectorAll(".msgblk").forEach(blk => {
+      const tail = blk.dataset.tail, bub = blk.querySelector(".msgbub");
+      if (!bub || (tail !== "top" && tail !== "bottom")) return;
+      const cs = getComputedStyle(bub);
+      const bw = parseFloat(cs.borderTopWidth) || 0;
+      // 패딩 상자(글자 칸) 크기 — clientWidth/Height는 정수로 반올림돼 꼬리가 반 픽셀까지 어긋나므로 소수까지 있는 계산값을 씀
+      const ew = parseFloat(cs.width) - bw - (parseFloat(cs.borderRightWidth) || 0);
+      const eh = parseFloat(cs.height) - bw - (parseFloat(cs.borderBottomWidth) || 0);
+      const W = ew > 0 ? ew : bub.clientWidth, H = eh > 0 ? eh : bub.clientHeight;
+      if (!W || !H) return;
+      const em = parseFloat(cs.fontSize) || 16;
+      const r  = Math.min(parseFloat(cs.borderTopLeftRadius) || 0, (W + 2 * bw) / 2, (H + 2 * bw) / 2);
+      const P = Math.ceil(1.3 * em + bw + 4);                    // SVG 여백 (꼬리가 들어갈 자리)
+      const right = blk.dataset.side === "right", top = tail === "top";
+      // 기준 좌표(왼쪽 말풍선·아래 꼬리): x = 테두리 바깥 왼쪽 끝에서 안쪽으로 +, h = 테두리 바깥 아래 끝에서 위로 +
+      //  (꼬리를 테두리 바깥선에 붙여야 테두리를 끈 말풍선과 같은 자리에 붙고, 테두리 선이 이어짐)
+      //  SVG 좌표 P = 패딩 상자(글자 칸) 왼쪽·위 끝
+      const X = x => P + (right ? W + bw - x : x - bw);
+      const Y = h => P + (top ? h - bw : H + bw - h);
+      const pts = [];
+      const arc = (cx, ch, R, a0, a1) => {                       // 각도(도) a0 → a1
+        for (let i = 0; i <= 32; i++) {
+          const a = (a0 + (a1 - a0) * i / 32) * Math.PI / 180;
+          pts.push([cx + R * Math.cos(a), ch + R * Math.sin(a)]);
+        }
+      };
+      const e = v => v * em;
+      // T 경계: tb 아래 → tb 둥근 모서리 → tb 오른쪽 → tb 위 → ta 오른쪽(x=0) → ta 둥근 모서리(바깥 곡선) → tb 왼쪽
+      pts.push([e(-.42), 0]);
+      arc(e(-.17), e(.9), e(.9), -90, 0);                        // tb 안쪽 아래 모서리 (중심 -.17, .9)
+      pts.push([e(.73), e(1.15)], [0, e(1.15)], [0, e(.62)]);
+      // ta 모서리 원(중심 -.62, .62, 반지름 .62)의 아래쪽 곡선: x=0(0°) → x=-.42
+      const aEnd = Math.acos(.2 / .62) * 180 / Math.PI;          // x=-.42 지점의 각도
+      arc(e(-.62), e(.62), e(.62), 0, -(90 - (90 - aEnd)));      // 0° → -aEnd°
+      pts.push([e(-.42), 0]);
+      const T = "M" + pts.map(p => f(X(p[0])) + "," + f(Y(p[1]))).join("L") + "Z";
+      const SW = f(W + 2 * P), SH = f(H + 2 * P);
+      const pr = Math.max(0, r - bw);                            // 패딩 상자 모서리
+      const PB = "M" + f(P + pr) + "," + P + "H" + f(P + W - pr) + "A" + f(pr) + "," + f(pr) + " 0 0 1 " + f(P + W) + "," + f(P + pr) +
+        "V" + f(P + H - pr) + "A" + f(pr) + "," + f(pr) + " 0 0 1 " + f(P + W - pr) + "," + f(P + H) +
+        "H" + f(P + pr) + "A" + f(pr) + "," + f(pr) + " 0 0 1 " + P + "," + f(P + H - pr) +
+        "V" + f(P + pr) + "A" + f(pr) + "," + f(pr) + " 0 0 1 " + f(P + pr) + "," + P + "Z";
+      const big = "M-1,-1H" + (SW + 1) + "V" + (SH + 1) + "H-1Z";
+      const id = "tbd" + (++tbdSeq);
+      const fill = cs.backgroundColor, stroke = cs.borderTopColor;
+      bub.insertAdjacentHTML("beforeend",
+        '<svg class="tailbd" xmlns="http://www.w3.org/2000/svg" width="' + SW + '" height="' + SH +
+        '" viewBox="0 0 ' + SW + " " + SH + '" style="left:' + (-P) + "px;top:" + (-P) + "px;width:" + SW + "px;height:" + SH + 'px">' +
+        '<defs><clipPath id="' + id + 't"><path d="' + T + '"/></clipPath>' +
+        '<clipPath id="' + id + 'o"><path clip-rule="evenodd" d="' + big + PB + '"/></clipPath></defs>' +
+        '<path d="' + T + '" fill="' + fill + '"/>' +
+        (bw > 0 ? '<g clip-path="url(#' + id + 'o)"><g clip-path="url(#' + id + 't)"><path d="' + T + '" fill="none" stroke="' + stroke +
+          '" stroke-width="' + f(2 * bw) + '"/></g></g>' : "") +
+        "</svg>");
+      blk.dataset.bd = "1";
+    });
   }
   // 미리보기 카드 안 프로필 사진을 카드의 사진 칸에 꽉 차게 다시 배치 (저장할 때도 같은 함수 사용)
   function layoutPvPhotos(){
@@ -1592,6 +1668,7 @@ body.capturing .card{box-shadow:none;border-radius:0}
     fitQueued = true;
     requestAnimationFrame(() => {
       fitQueued = false;
+      if (borderOn || pvBody.querySelector(".tailbd")) drawBorderTails();   // 글자 크기 등이 바뀌면 다시 맞춤
       const over = card.classList.contains("fixed") && inner.scrollHeight > card.clientHeight + 1;
       $("#overflowHint").hidden = !over;
       centerStage();
@@ -2560,12 +2637,15 @@ body.capturing .card{box-shadow:none;border-radius:0}
       ? (members.find(x => x.side === "right") || defaultMember("right","본인"))
       : (currentLeft() || defaultMember("left","상대방1"));
     const blk = buildBubble(m, side, "대사");
+    // 커서를 옮기지 않고 연달아 누르면 방금 넣은 말풍선 바로 아래에 이어 붙임 (누른 순서대로 쌓이도록)
+    const chainAfter = (lastBubble && lastBubble.parentNode === editor) ? lastBubble : null;
 
     editor.focus();
     restore();
     const sel = window.getSelection();
     const inEditor = sel.rangeCount && editor.contains(sel.getRangeAt(0).commonAncestorContainer);
-    if (!inEditor) editor.appendChild(blk);
+    if (chainAfter) editor.insertBefore(blk, chainAfter.nextSibling);
+    else if (!inEditor) editor.appendChild(blk);
     else {
       let node = sel.getRangeAt(0).commonAncestorContainer;
       if (node.nodeType !== 1) node = node.parentElement;
@@ -2579,9 +2659,13 @@ body.capturing .card{box-shadow:none;border-radius:0}
       line.appendChild(document.createElement("br"));
       blk.parentNode.appendChild(line);
     }
+    lastBubble = blk;
     markContinuations();
     if (typeof syncBubbleMembers === "function") syncBubbleMembers(); else sync();
   }
+  // 본문을 클릭하거나 키를 누르면(=커서를 직접 옮기면) 이어 붙이기를 끝냄
+  let lastBubble = null;
+  ["pointerdown", "keydown"].forEach(t => editor.addEventListener(t, () => { lastBubble = null; }));
   // 빈 줄에서 백스페이스를 누르면 그 줄을 지움 (말풍선 사이 빈 줄 정리)
   editor.addEventListener("keydown", e => {
     if (e.key !== "Backspace" && e.key !== "Delete") return;
@@ -3497,29 +3581,57 @@ body.capturing .card{box-shadow:none;border-radius:0}
   /* ── 이미지로 굽기 ── */
   // 저장용 사본에서만: 뒤에 깔린 꼬리(가상 요소)를 실제 요소로 바꿔 그림
   function prepareCloneTails(doc){
-    // 저장용 복제본에서만: 꼬리 ::before/::after 를 "똑같은 규칙"의 실제 요소로 바꿔 그림
+    // 저장용 복제본에서만: 꼬리 ::before/::after 를 "똑같은 모양"의 SVG 한 조각으로 바꿔 그림
     // (꼬리 모양 = 위 .msgbub::before/::after 규칙 그대로 — 모양을 바꿀 땐 두 곳을 같이)
-    //  · html2canvas는 z-index가 같은 뒤쪽 요소를 DOM 역순으로 칠하므로 ta(::after)를 앞에 넣음
-    //  · ta를 꼬리 반대쪽으로 2px 더 길게 → 두 조각 경계가 겹쳐 생기던 가는 선이 안 보임
+    //  · tb(::before) = 1.15em 네모, 안쪽 모서리 .9em 둥글게 / ta(::after) = .2em 더 바깥에서 시작하는 .62em×1.15em 네모, .62em 둥글게
+    //  · 보이는 꼬리 = tb에서 ta를 뺀 부분 → SVG 한 장에 tb+ta를 even-odd로 칠함
+    //    (SVG 칸 = tb 크기라 칸 밖으로 나간 ta 부분은 잘리고, 칸 안의 ta는 tb 안에 있으므로 정확히 tb−ta가 됨)
+    //  · 예전처럼 배경색 네모(ta)를 덧칠하지 않으므로, html2canvas가 그 네모 가장자리에 남기던 가는 선이 생기지 않음
+    const win = doc.defaultView;
     const st = doc.createElement("style");
-    const B = ".card .bdy .msgblk", TB = " .msgbub > i.tb", TA = " .msgbub > i.ta";
     st.textContent =
       ".card .bdy .msgbub::before,.card .bdy .msgbub::after{content:none!important}" +
-      ".card .bdy .msgbub > i.tb,.card .bdy .msgbub > i.ta{position:absolute;z-index:-1;display:block}" +
-      ".card .bdy .msgbub > i.tb{width:1.15em;height:1.15em;background:var(--bub)}" +
-      ".card .bdy .msgbub > i.ta{width:.62em;height:calc(1.15em + 2px * var(--k,1));background:var(--tailcut)}" +
-      B + '[data-tail="none"]' + TB + "," + B + '[data-tail="none"]' + TA + "{display:none}" +
-      B + '[data-tail="bottom"][data-side="left"]'  + TB + "{left:-.42em;bottom:0;border-bottom-right-radius:.9em}" +
-      B + '[data-tail="bottom"][data-side="left"]'  + TA + "{left:-.62em;bottom:0;border-bottom-right-radius:.62em}" +
-      B + '[data-tail="bottom"][data-side="right"]' + TB + "{right:-.42em;bottom:0;border-bottom-left-radius:.9em}" +
-      B + '[data-tail="bottom"][data-side="right"]' + TA + "{right:-.62em;bottom:0;border-bottom-left-radius:.62em}" +
-      B + '[data-tail="top"][data-side="left"]'     + TB + "{left:-.42em;top:0;border-top-right-radius:.9em}" +
-      B + '[data-tail="top"][data-side="left"]'     + TA + "{left:-.62em;top:0;border-top-right-radius:.62em}" +
-      B + '[data-tail="top"][data-side="right"]'    + TB + "{right:-.42em;top:0;border-top-left-radius:.9em}" +
-      B + '[data-tail="top"][data-side="right"]'    + TA + "{right:-.62em;top:0;border-top-left-radius:.62em}";
+      ".card .bdy .msgbub > svg.tailsv{position:absolute;z-index:-1;display:block;overflow:hidden;max-width:none}" +
+      ".card .bdy .msgbub > img.tailbdimg{position:absolute;z-index:-1;display:block;max-width:none;margin:0;border:0;border-radius:0;pointer-events:none}";
     doc.head.appendChild(st);
-    doc.querySelectorAll(".card .bdy .msgbub").forEach(bub => {
-      if (!bub.querySelector(":scope > i.ta")) bub.insertAdjacentHTML("afterbegin", '<i class="ta"></i><i class="tb"></i>');
+    const f = v => +v.toFixed(3);
+    // 오른쪽 아래만 둥근 네모
+    const rr = (x, y, w, h, r) => "M" + f(x) + "," + f(y) + "H" + f(x + w) + "V" + f(y + h - r) +
+      "A" + f(r) + "," + f(r) + " 0 0 1 " + f(x + w - r) + "," + f(y + h) + "H" + f(x) + "Z";
+    doc.querySelectorAll(".card .bdy .msgblk").forEach(blk => {
+      const tail = blk.dataset.tail, bub = blk.querySelector(".msgbub");
+      if (!bub) return;
+      // html2canvas는 복제할 때 ::before/::after를 진짜 요소(html2canvaspseudoelement)로 미리 만들어 넣어서
+      // 위의 content:none이 듣지 않음 → 말풍선 안의 그 사본을 지워야 SVG 꼬리 하나만 그려짐
+      bub.querySelectorAll(":scope > html2canvaspseudoelement").forEach(el => el.remove());
+      // 테두리 꼬리 SVG(.tailbd)는 그림(img)으로 바꿔 넣음 — html2canvas가 inline SVG의 clipPath를 제대로 못 그림
+      bub.querySelectorAll(":scope > svg.tailbd").forEach(sv => {
+        const img = doc.createElement("img");
+        img.className = "tailbdimg";
+        img.setAttribute("style", sv.getAttribute("style"));
+        img.width = +sv.getAttribute("width"); img.height = +sv.getAttribute("height");
+        const raw = sv.cloneNode(true);
+        raw.removeAttribute("style"); raw.removeAttribute("class");      // 복제본에 붙은 계산된 스타일 전체는 그림에 필요 없음
+        img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(new XMLSerializer().serializeToString(raw));
+        sv.replaceWith(img);
+      });
+      // 테두리를 켠 말풍선은 카드 쪽 SVG(.tailbd)가 이미 꼬리를 그림
+      if ((tail !== "top" && tail !== "bottom") || blk.dataset.bd === "1" || bub.querySelector(":scope > svg.tailsv")) return;
+      const em = parseFloat(win.getComputedStyle(bub).fontSize) || 16;
+      const color = win.getComputedStyle(blk).getPropertyValue("--bub").trim() || "#000";
+      const S = 1.15 * em, off = .2 * em;
+      // 기준: 왼쪽 말풍선 + 아래 꼬리 (나머지는 좌우·위아래 뒤집기)
+      // tb는 칸 밖(왼쪽)으로 조금 더 늘려 그림 — 칸 안 모양은 같고, 칸 경계에 흐린 선이 생기지 않음
+      const tb = rr(-off - 2, 0, S + off + 2, S, .9 * em);
+      const ta = rr(-off, 0, .62 * em, S, .62 * em);
+      const right = blk.dataset.side === "right", top = tail === "top";
+      const tf = (right ? "translate(" + f(S) + ",0) scale(-1,1) " : "") + (top ? "translate(0," + f(S) + ") scale(1,-1)" : "");
+      const pos = (right ? "right:" : "left:") + f(-.42 * em) + "px;" + (top ? "top:0" : "bottom:0") +
+                  ";width:" + f(S) + "px;height:" + f(S) + "px";
+      bub.insertAdjacentHTML("afterbegin",
+        '<svg class="tailsv" xmlns="http://www.w3.org/2000/svg" width="' + f(S) + '" height="' + f(S) +
+        '" viewBox="0 0 ' + f(S) + " " + f(S) + '" style="' + pos + '">' +
+        '<g transform="' + tf + '"><path fill-rule="evenodd" d="' + tb + ta + '" fill="' + color + '"/></g></svg>');
     });
   }
 
@@ -3589,6 +3701,7 @@ body.capturing .card{box-shadow:none;border-radius:0}
       layoutPvPhotos();
       await new Promise(r => requestAnimationFrame(r));
     }
+    drawBorderTails();              // 저장 크기에 맞춰 테두리 꼬리를 다시 그림
     const hlSaved = splitHighlightsForCapture();
     try {
       return await html2canvas(card, {
@@ -3606,7 +3719,7 @@ body.capturing .card{box-shadow:none;border-radius:0}
       document.body.classList.remove("capturing");
       // 크기를 원래대로 되돌린 뒤에 미리보기를 복구 (프로필 사진이 저장 배율 크기로 남지 않도록)
       if (hlSaved) sync();          // 쪼갠 형광펜을 원본(편집기)에서 다시 그려 복구
-      else if (sc > 1) layoutPvPhotos();
+      else { if (sc > 1) layoutPvPhotos(); drawBorderTails(); }
       fit();
     }
   }
@@ -3660,11 +3773,17 @@ body.capturing .card{box-shadow:none;border-radius:0}
     });
     parts.push(cur.innerHTML);
     // 빈 장은 버리고, 사진·말풍선만 있는 장은 남김
+    // 각 장의 맨 앞·맨 뒤 빈 줄은 지움 (구분선 앞뒤에 남은 빈 줄 때문에 장마다 위아래 여백이 달라지던 문제)
+    const blank = n => n.nodeType === 3 ? !n.data.trim()
+      : (n.nodeType === 1 && n.tagName !== "HR" && !n.textContent.trim() && !n.querySelector("img,.imgblk,.msgblk,hr") &&
+         !(n.classList && (n.classList.contains("imgblk") || n.classList.contains("msgblk"))));
     const out = [];
     parts.forEach(html => {
       const d = document.createElement("div");
       d.innerHTML = html;
-      if (d.textContent.trim() || d.querySelector("img,.imgblk,.msgblk")) out.push(html);
+      while (d.firstChild && blank(d.firstChild)) d.removeChild(d.firstChild);
+      while (d.lastChild && blank(d.lastChild)) d.removeChild(d.lastChild);
+      if (d.textContent.trim() || d.querySelector("img,.imgblk,.msgblk")) out.push(d.innerHTML);
     });
     return out;
   }
